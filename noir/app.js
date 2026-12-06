@@ -6,7 +6,15 @@ const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().sli
 const today=()=>iso(new Date()),fmt=(s,options)=>new Intl.DateTimeFormat('fa-IR',options).format(new Date(s+'T12:00'));
 const label={home:'خانه',tasks:'کارها',calendar:'تقویم',music:'موسیقی',notes:'دفتر',projects:'پروژه‌ها',settings:'تنظیمات',search:'جستجو',meetings:'قرارها',archive:'آرشیو',practice:'برنامه تمرین',scores:'بانک نت',metro:'مترونوم',sessions:'تاریخچه تمرین',gear:'تجهیزات',solo:'سولوها',audio:'فایل‌های صوتی',events:'کلاس و اجرا'};
 const paths={home:'M3 11 12 3l9 8v10h-6v-7H9v7H3z',tasks:'M22 12a10 10 0 1 1-3-7 M7 12l3 3 8-9',calendar:'M3 6h18v15H3z M3 10h18 M7 3v6 M17 3v6 M7 14h2 M14 14h2',music:'M9 17V5l12-3v13 M9 17a3 3 0 1 1-3-2h3 M21 15a3 3 0 1 1-3-2h3',notes:'M5 3h15v18H5z M3 7h4 M3 12h4 M3 17h4 M10 8h6 M10 12h5',projects:'M2 7h8l2 2h10v12H2z M4 7V4h7l3 3',settings:'M12 2l3 3 4 1 1 4 2 2-2 3-1 4-4 1-3 2-3-2-4-1-1-4-2-3 2-2 1-4 4-1z M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',search:'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0 M16 16l6 6',voice:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4',spark:'M12 2l2 7 7 3-7 2-2 8-2-8-7-2 7-3z'};
-const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>';
+const glassColors={home:['#bbdef6','#4a779c','#223953'],tasks:['#eee8df','#8e8985','#403e43'],calendar:['#cae6ff','#7497b0','#29455f'],music:['#c9efeb','#659b9a','#2e565f'],notes:['#e4cadf','#95788e','#48394e'],projects:['#f5d5b5','#b18465','#604631'],settings:['#dddeda','#898d92','#373c42'],search:['#e2edf2','#94a7b5','#46535f']};
+let glyphId=0;
+function icon(k){
+ const colors=glassColors[k];
+ if(!colors)return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>';
+ const id='glass'+(++glyphId);
+ const gradient='<linearGradient id="'+id+'" x1="0%" y1="0%" x2="65%" y2="100%"><stop stop-color="#f8fcff"/><stop offset=".2" stop-color="'+colors[0]+'"/><stop offset=".48" stop-color="'+colors[1]+'"/><stop offset=".72" stop-color="'+colors[2]+'"/><stop offset="1" stop-color="'+colors[1]+'"/></linearGradient>';
+ return '<svg class="glassIcon" aria-hidden="true" viewBox="-1 -1 26 26"><defs>'+gradient+'</defs><path d="'+paths[k]+'" style="stroke:'+colors[2]+';stroke-width:3.7" transform="translate(0 .55)"/><path d="'+paths[k]+'" style="stroke:url(#'+id+');stroke-width:2.55;fill:'+colors[1]+';fill-opacity:.19"/></svg>';
+}
 const logo='<div class="logo">آریا<span>ARIA</span><small>Personal Intelligence</small></div>';
 let page=location.hash.slice(1)||'home',month=new Date(),date=today(),filter='باز',query='',metro=null;
 const nav=k=>'<button data-go="'+k+'" class="'+(page===k?'active':'')+'">'+icon(k)+label[k]+'</button>';

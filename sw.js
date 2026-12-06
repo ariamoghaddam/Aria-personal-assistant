@@ -1,4 +1,4 @@
-const CACHE='aria-noir-shell-v1';
+const CACHE='aria-noir-shell-v2';
 const shell=['/','/index.html','/manifest.webmanifest','/icon.svg','/cloud-config.js','/supabase-lite.js','/cloud-sync.js','/voice-server-helper.js','/notification-center.js','/noir/app.js','/noir/data.js','/noir/noir.css',...['dawn','night','drums','metro','projects','journal','scores'].map(name=>'/noir/'+name+'.webp')];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(shell)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('aria-noir-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
