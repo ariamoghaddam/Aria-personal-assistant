@@ -504,5 +504,36 @@ document.getElementById('resetPasswordForm').onsubmit=async e=>{
 
 render();scheduleChecks();
 </script>
-</body>
+<style>
+:root{--bg:#111b2b;--panel:#172437;--panel2:#233249;--line:#344054;--text:#f5f0e5;--muted:#a9b5c5;--accent:#d8c5a3;--accent2:#d8c5a3;--shadow:none}html,body{background:var(--bg)}header{background:var(--bg)}.brand b{background:none!important;color:var(--accent)!important;letter-spacing:5px}.primary{background:var(--accent);color:#111b2b}.card,.task,.project,.musicCard,.nav button,input,textarea,select{background:var(--panel);box-shadow:none}.nav button:before,.project:after{display:none}.nav button.active{outline:1px solid var(--accent);background:var(--panel2)}.task{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px 0}.task.overdue{background:transparent;border-color:var(--line)}.task .actions,.task .meta{display:none}.task:focus-within .actions,.task:focus-within .meta{display:flex}.taskTitle{font-weight:500}.hero{padding:22px}.oneQuick{display:flex;gap:8px;margin-top:18px}.oneQuick input{min-width:0;flex:1}.oneQuick button{flex-shrink:0}.oneLinks{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.oneLinks button{background:transparent;border:1px solid var(--line)}.iosDock{background:var(--bg)!important}.iosIcon{background:none!important;box-shadow:none!important;color:var(--muted)}.dockItem.active .iosIcon{color:var(--accent);transform:none}.dockItem.active small{color:var(--accent)}#cloudStatus{font-size:9px}.oneNote{white-space:pre-wrap;line-height:1.9}.oneHeading{font-size:28px;font-weight:600;margin:0 0 8px}.oneGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:850px){.oneGrid{grid-template-columns:1fr}.app{padding-left:16px;padding-right:16px}.top{flex-wrap:wrap}.hero{padding:16px}.bottom{grid-template-columns:repeat(4,1fr)}}
+</style><script>
+(function(){
+const go=v=>{view=v;currentProject=null;searchText='';render()};
+window.oneGo=go;
+const oldRender=render;
+function classify(raw){
+ const q=enN(raw).replace(/ي/g,'ی').replace(/ك/g,'ک');
+ let area=/کنگا|کونگا|بانگو|درام|مترونوم|موسیقی|سولو|تمرین ساز|ریتم|کنسرت/.test(q)?'music':/شرکت|بتن|آزمایشگاه|مشتری|فاکتور|سفارش|کارخانه|جلسه|داریس/.test(q)?'work':/خرید|خانه|خانواده|دکتر/.test(q)?'personal':'general';
+ let p=db.projects.find(x=>x.area===area);
+ let d=/پس فردا|پس‌فردا/.test(q)?addDays(todayISO(),2):/فردا/.test(q)?addDays(todayISO(),1):todayISO();
+ let explicit=q.match(/(\d{4}\/\d{1,2}\/\d{1,2})/);if(explicit&&j2iso(explicit[1]))d=j2iso(explicit[1]);
+ let m=q.match(/ساعت\s*(\d{1,2})(?::(\d{2}))?/),time='';
+ if(m){let h=+m[1],min=+(m[2]||0);if(/عصر|شب/.test(q)&&h<12)h+=12;if(h<24&&min<60)time=String(h).padStart(2,'0')+':'+String(min).padStart(2,'0')}
+ return {area,project:p?.id||'general',date:d,time,priority:/فوری/.test(q)?'urgent':/مهم/.test(q)?'important':'normal'};
+}
+window.oneAdd=()=>{let el=document.getElementById('oneInput'),raw=el.value.trim();if(!raw)return;let a=classify(raw);db.tasks.push({id:uid(),title:raw,...a,description:'',status:'todo',repeat:'none',subtasks:[],attachments:[],drawing:null,createdAt:Date.now()});save();};
+window.oneVoice=()=>{let R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){alert('از دیکته فارسی کیبورد استفاده کن.');return}let r=new R();r.lang='fa-IR';r.onresult=e=>{document.getElementById('oneInput').value=e.results[0][0].transcript};r.onerror=()=>alert('دریافت صدا ممکن نشد؛ از دیکته کیبورد استفاده کن.');r.start()};
+function quick(){return '<form class="oneQuick" onsubmit="event.preventDefault();oneAdd()"><input id="oneInput" placeholder="چه کاری در ذهن داری؟" aria-label="ثبت سریع"><button type="button" onclick="oneVoice()" aria-label="صدا">◉</button><button class="primary">ثبت</button></form><div class="sub">تشخیص اولیه دسته، تاریخ و ساعت؛ قابل اصلاح در ویرایش</div>'}
+function links(){return '<div class="oneLinks"><button onclick="oneGo(\'calendar\')">تقویم</button><button onclick="oneGo(\'projects\')">پروژه‌ها</button><button onclick="oneGo(\'inbox\')">ورودی‌ها</button><button onclick="oneGo(\'archive\')">آرشیو</button><button onclick="oneGo(\'focus\')">تمرکز</button><button onclick="openTask()">ثبت پیشرفته</button></div>'}
+window.oneNote=()=>{openTask();document.getElementById('title').value='یادداشت '+faDate();document.getElementById('description').focus()};
+render=function(){oldRender();if(view==='today'){let next=db.tasks.filter(t=>t.status!=='done'&&t.date>=todayISO()&&t.time).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];main.innerHTML='<section class="card hero"><div class="sub">'+faDate()+'</div><h1 class="oneHeading">امروز من</h1>'+quick()+(next?'<p class="sub">قرار بعدی: '+esc(next.title)+' · '+iso2j(next.date)+' '+faN(next.time)+'</p>':'')+links()+'</section><div class="oneGrid">'+renderTasksSection('کارهای امروز')+'<section class="card section"><div class="sectionHead"><b>دفتر امروز</b><button onclick="oneNote()">نوشتن</button></div>'+db.tasks.filter(t=>t.title.startsWith('یادداشت')&&t.date===todayISO()).map(renderTask).join('')+'</section></div>'}
+else if(view==='notes'){main.innerHTML='<section class="card hero"><h1 class="oneHeading">دفتر من</h1><button class="primary" onclick="oneNote()">یادداشت جدید</button></section><section class="card section">'+db.tasks.filter(t=>t.title.startsWith('یادداشت')||t.drawing).map(renderTask).join('')+'</section>'}
+else if(view==='music'){main.insertAdjacentHTML('afterbegin','<section class="card hero"><div class="sub">ARIA / STUDIO</div><h1 class="oneHeading">موسیقی</h1></section>')}
+};
+document.querySelector('.bottom').innerHTML='<button class="dockItem" onclick="oneGo(\'today\')"><span class="iosIcon">⌂</span><small>امروز</small></button><button class="dockItem" onclick="oneGo(\'music\')"><span class="iosIcon">♫</span><small>موسیقی</small></button><button class="dockItem" onclick="oneGo(\'notes\')"><span class="iosIcon">▤</span><small>دفتر</small></button><button class="dockItem" onclick="oneGo(\'calendar\')"><span class="iosIcon">▦</span><small>تقویم</small></button>';
+document.getElementById('sideNav').insertAdjacentHTML('beforeend','<button onclick="oneGo(\'notes\')">دفتر من</button><button onclick="oneGo(\'focus\')">تمرکز</button>');
+addTaskBtn.onclick=()=>{go('today');document.getElementById('oneInput').focus()};
+render();
+})();
+</script></body>
 </html>
