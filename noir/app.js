@@ -40,16 +40,32 @@ function inner(){
  if(page==='tasks'){add='tasks';const options=['باز','امروز','عقب‌افتاده','تکرارشونده','انجام‌شده'];content='<div class="tabs">'+options.map(f=>'<button data-filter="'+f+'" class="'+(f===filter?'sel':'')+'">'+f+'</button>').join('')+'</div>'+rows('tasks',db.tasks.filter(t=>filter==='انجام‌شده'?t.status==='done':t.status!=='done'&&(filter==='امروز'?t.date===today():filter==='عقب‌افتاده'?t.date&&t.date<today():filter==='تکرارشونده'?t.repeat&&t.repeat!=='none':true)))}
  if(page==='calendar')content=calendar()+'<h2>'+fmt(date,{day:'numeric',month:'long'})+'</h2>'+rows('tasks',db.tasks.filter(x=>x.date===date))+db.meetings.filter(x=>x.date===date).map(x=>row('meetings',x)).join('');
  if(['notes','projects','meetings'].includes(page)){add=page;content=(page==='notes'?searchBox():'')+rows(page,db[page].filter(x=>page!=='notes'||(x.title+' '+x.body).includes(query)))}
+ if(page==='notes'){
+ const bookOf=x=>JSON.parse(localStorage.getItem('ARIA_NOIR_NOTE_'+x.id)||'{}').book||'دفتر روزانه';
+ const books=[...new Set(['دفتر روزانه','جلسات',...db.notes.map(bookOf)])];
+ content=searchBox()+'<div class="tabs">'+['',...books].map(b=>'<button data-book="'+esc(b)+'">'+esc(b||'همه دفترها')+'</button>').join('')+'</div>'+rows('notes',db.notes.filter(x=>(!notebook||bookOf(x)===notebook)&&(x.title+' '+x.body).includes(query)));
+ }
  if(page==='music')content=tiles([['practice','drums'],['metro','metro'],['scores','scores'],['sessions','journal']])+musicTabs();
  if(subMusic.includes(page)){content=musicTabs();if(['practice','events'].includes(page)){add='music';content+=rows('music',db.music.filter(x=>page==='practice'?x.type==='practice':x.type!=='practice'));if(page==='practice')content+=read('ARIA_MUSIC_PLAN_V1').map(x=>'<p>'+esc(x.date)+' · '+esc(x.instrument)+' · '+esc(x.topic)+'</p>').join('')}
  else if(page==='metro')content+='<div class="box"><label>سرعت <output id="bpmout">۹۰</output> BPM<input id="bpm" type="range" min="35" max="240" value="90"></label>'+action('tick',metro?'توقف':'شروع','solid')+'</div>';
  else if(page==='sessions')content+=read('ARIA_MUSIC_SESSIONS_V1').map(x=>'<p>'+esc(x.date)+' · '+esc(x.instrument)+' · '+num(x.minutes)+' دقیقه</p>').join('')||empty('تمرینی ثبت نشده است.');
  else {add='asset';content+=read(assetsKey(page)).map(x=>assetRow(x)).join('')||empty('هنوز موردی ثبت نشده است.');if(page==='scores')content+=read('ARIA_MUSIC_SONGS_V1').map(x=>'<p>'+esc(x.title||x.name)+'</p>').join('');if(page==='audio')content+=action('record','ضبط تمرین')}}
+ if(page==='practice')content+=action('timer',practiceStart?'پایان و ثبت تمرین':'شروع زمان‌سنج تمرین');
  if(page==='settings')content=action('account','حساب کاربری')+action('push','فعال‌سازی اعلان دستگاه')+' <a href="legacy.html">ابزارهای نسخهٔ قبلی</a>';
  if(page==='archive')content=rows('archive',db.archive);
  if(page==='search')content=searchBox()+['tasks','meetings','projects','music','notes'].map(k=>rows(k,db[k].filter(x=>query&&(x.title||x.name||'').includes(query)))).join('');
  const life=['tasks','calendar','meetings','projects','archive'];
  return '<div class="section"><header class="heading"><div><small>ARIA '+(page==='notes'?'JOURNAL':subMusic.includes(page)||page==='music'?'MUSIC':'LIFE')+'</small><h1>'+esc(label[page]||'خانه')+'</h1></div>'+(add?action('add-'+add,'＋ افزودن','solid'):go('home','خانه'))+'</header>'+(life.includes(page)?'<div class="tabs">'+life.map(k=>go(k,label[k])).join('')+'</div>':'')+'<section class="box">'+content+'</section>'+go('settings','تنظیمات','onlyphone')+'</div>';
+}
+async function completeTask(x){
+ const done=x.status!=='done';
+ if(done&&x.date&&['daily','weekly','monthly'].includes(x.repeat)){
+  const next=new Date(x.date+'T12:00');
+  if(x.repeat==='monthly')next.setMonth(next.getMonth()+1);else next.setDate(next.getDate()+(x.repeat==='daily'?1:7));
+  const nextId=x.meta?.nextId||crypto.randomUUID();
+  await change('tasks',{...x,status:'done',meta:{...x.meta,nextId}});
+  if(!db.tasks.some(t=>t.id===nextId))try{await change('tasks',{...x,id:nextId,date:iso(next),status:'todo',meta:{...x.meta,nextId:null}})}catch(e){await change('tasks',{...x,status:'todo',meta:{...x.meta,nextId}});throw e}
+ }else await change('tasks',{...x,status:done?'done':'todo'});
 }
 function searchBox(){return '<input id="query" placeholder="جستجو…" value="'+esc(query)+'">'}
 function musicTabs(){return '<div class="tabs">'+subMusic.map(k=>go(k,label[k])).join('')+'</div>'}
@@ -64,6 +80,7 @@ function modal(t,html){sheet.innerHTML='<div class="bar"><h2>'+t+'</h2>'+action(
 const input=(k,t,v='',type='text')=>'<label>'+t+'<input name="'+k+'" type="'+type+'" value="'+esc(v)+'"></label>';
 const area=(k,t,v)=>'<label>'+t+'<textarea name="'+k+'">'+esc(v)+'</textarea></label>';
 let draft=null;
+let practiceStart=0,notebook='',selectedSuggestion=null;
 function edit(k,x={},existing=false){
  draft={k,x,existing};const isNote=k==='notes',isProj=k==='projects';
  let fields=input('title',isProj?'نام پروژه':'عنوان',x.title||x.name);
@@ -71,7 +88,7 @@ function edit(k,x={},existing=false){
  if(k==='tasks')fields+='<label>پروژه<select name="project"><option value="">عمومی</option>'+db.projects.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===x.project?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label><div class="formrow">'+select('priority','اولویت',{normal:'عادی',important:'مهم',urgent:'فوری'},x.priority)+select('repeat','تکرار',{none:'یک‌بار',daily:'روزانه',weekly:'هفتگی',monthly:'ماهانه'},x.repeat)+'</div>';
  const bodyKey=isNote?'body':isProj?'desc':k==='meetings'?'notes':k==='music'?'note':'description';
  fields+=area(bodyKey,isNote?'متن یادداشت':'توضیحات',x[bodyKey]||'');
- if(isNote)fields+='<details><summary>دست‌نویس و ضمیمه</summary><canvas id="ink" width="800" height="320"></canvas><input id="attachment" type="file"></details>'+action('extract','استخراج کار از متن','soft');
+ if(isNote)fields+=input('book','دفتر موضوعی',JSON.parse(localStorage.getItem('ARIA_NOIR_NOTE_'+x.id)||'{}').book||notebook||'دفتر روزانه')+'<details><summary>دست‌نویس و ضمیمه</summary><canvas id="ink" width="800" height="320"></canvas><input id="attachment" type="file"></details>'+action('extract','استخراج کار از متن','soft');
  modal(existing?'ویرایش':'ثبت جدید','<form id="edit">'+fields+'<div class="bar"><button class="solid">ذخیره</button>'+(existing?action('remove','حذف','soft'):'')+'</div></form>');
  sheet.querySelector('[name=title]').required=true;
  if(isNote)setupInk(x.id);
@@ -115,13 +132,17 @@ async function interpret(){
  if(!response.ok)throw Error('پاسخ مدل دریافت نشد. متن فرمان حفظ شده است.');
  const r=await response.json();suggestions=Array.isArray(r.actions)?r.actions:[];
  if(!suggestions.length){try{suggestions=JSON.parse(String(r.text).replace(/^```(?:json)?|```$/g,'').trim()).actions||[]}catch{}}
- $('#results').innerHTML=suggestions.map((x,i)=>'<button class="listbtn" data-suggestion="'+i+'">'+esc(x.title)+' · '+esc(x.date||'')+' '+esc(x.time||'')+' — بررسی و ثبت</button>').join('')||esc(r.text||'نتیجه‌ای دریافت نشد.');
+ showSuggestions(r.text);
+}
+function showSuggestions(message){
+ $('#results').innerHTML=suggestions.map((x,i)=>'<button class="listbtn" data-suggestion="'+i+'">'+esc(x.title)+' · '+esc(x.date||'')+' '+esc(x.time||'')+' — بررسی و ثبت</button>').join('')||esc(message||'نتیجه‌ای دریافت نشد.');
 }
 function account(){modal('حساب کاربری','<form id="account">'+input('email','ایمیل','','email')+input('password','رمز عبور','','password')+'<button class="solid">ورود</button></form><div class="tabs">'+action('register','ساخت حساب')+action('recover','بازیابی رمز')+'</div>')}
 async function act(a){
+ if(a==='timer'){if(!practiceStart){practiceStart=Date.now();toast('زمان‌سنج شروع شد.')}else{const k='ARIA_MUSIC_SESSIONS_V1',items=read(k);items.push({id:Date.now(),date:today(),ts:Date.now(),instrument:plan()[0]?.title||'پرکاشن',minutes:Math.max(1,Math.round((Date.now()-practiceStart)/60000))});localStorage.setItem(k,JSON.stringify(items));practiceStart=0;toast('تمرین در تاریخچه ذخیره شد.')}render();return}
  if(a==='push'){await ARIA_NOTIFICATIONS.subscribe();toast('اعلان فعال شد.');return}
  if(a==='close'){sheet.close();return}
- if(a==='quick'){suggestions=[];quick();return}
+ if(a==='quick'){suggestions=[];selectedSuggestion=null;quick();return}
  if(a==='account'){account();return}
  if(a==='interpret'){await interpret();return}
  if(a==='plain'){edit('tasks',{title:sheet.querySelector('textarea').value});return}
@@ -137,12 +158,13 @@ async function act(a){
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  try{if(d.action){e.preventDefault();await act(d.action)}
+ else if(d.book!==undefined){notebook=d.book;render()}
  else if(d.go)navigate(d.go);
  else if(d.day){date=d.day;navigate('calendar')}
- else if(d.check){const x=db.tasks.find(x=>x.id===d.check);await change('tasks',{...x,status:x.status==='done'?'todo':'done'});render()}
+ else if(d.check){const x=db.tasks.find(x=>x.id===d.check);await completeTask(x);render()}
  else if(d.filter){filter=d.filter;render()}
  else if(d.edit){const x=db[d.edit].find(x=>String(x.id)===d.id);if(d.edit==='archive')modal('آرشیو',esc(x.title||x.name));else edit(d.edit,x,true)}
- else if(d.suggestion){const x=suggestions[Number(d.suggestion)],k=({create_task:'tasks',create_music:'music',create_meeting:'meetings',create_note:'notes'})[x.type];if(!k)throw Error('نوع پیشنهاد پشتیبانی نمی‌شود.');edit(k,{...x,type:k==='music'?'practice':undefined,note:[x.instrument,x.technique].filter(Boolean).join(' · ')})}
+ else if(d.suggestion){selectedSuggestion=Number(d.suggestion);const x=suggestions[selectedSuggestion],k=({create_task:'tasks',create_music:'music',create_meeting:'meetings',create_note:'notes'})[x.type];if(!k)throw Error('نوع پیشنهاد پشتیبانی نمی‌شود.');edit(k,{...x,type:k==='music'?'practice':undefined,note:[x.instrument,x.technique].filter(Boolean).join(' · ')})}
  }catch(e){toast(e.message)}
 });
 document.addEventListener('submit',async e=>{
@@ -153,13 +175,22 @@ document.addEventListener('submit',async e=>{
  if(k==='projects'){item.name=v.title;delete item.title}
  if(k==='tasks'){item.status??='todo';item.area??='general'}
  if(k==='music')item.type||='practice';
- if(k==='notes'){const key='ARIA_NOIR_NOTE_'+item.id,att=JSON.parse(localStorage.getItem(key)||'{}'),file=$('#attachment').files[0];if(file)att.file={title:file.name,url:await fileData(file)};if($('#ink').dataset.dirty)att.ink=$('#ink').toDataURL();if(file||att.ink)localStorage.setItem(key,JSON.stringify(att))}
- await change(k,item);sheet.close();render();
+ if(k==='notes'){const key='ARIA_NOIR_NOTE_'+item.id,att=JSON.parse(localStorage.getItem(key)||'{}'),file=$('#attachment').files[0];if(file)att.file={title:file.name,url:await fileData(file)};if($('#ink').dataset.dirty)att.ink=$('#ink').toDataURL();att.book=v.book;delete item.book;localStorage.setItem(key,JSON.stringify(att))}
+ await change(k,item);
+ if(selectedSuggestion!==null){suggestions.splice(selectedSuggestion,1);selectedSuggestion=null}
+ if(suggestions.length){quick();showSuggestions()}else sheet.close();render();
  }else if(f.id==='asset'){const k=assetsKey(page),a=read(k),file=$('#file').files[0];if(!v.title&&!file)throw Error('عنوان یا فایل را انتخاب کن.');a.push({title:v.title||file.name,url:file?await fileData(file):''});localStorage.setItem(k,JSON.stringify(a));sheet.close();render()}
  else if(f.id==='account'){const r=await auth.signInWithPassword(v);if(r.error)throw Error(r.error.message);await connect();sheet.close();render();toast('حساب همگام شد.')}
  }catch(e){toast(e.message)}finally{if(submit)submit.disabled=false}
 });
 document.addEventListener('input',e=>{if(e.target.id==='query'){query=e.target.value;render();$('#query').focus();$('#query').setSelectionRange(query.length,query.length)}if(e.target.id==='bpm')$('#bpmout').textContent=num(e.target.value)});
 sheet.addEventListener('close',()=>{if(recording?.state==='recording')recording.stop()});
+const delivered=new Set();
+setInterval(async()=>{
+ if(!window.Notification||Notification.permission!=='granted')return;
+ const now=new Date(),time=now.toTimeString().slice(0,5);
+ for(const t of db.tasks){const key=[t.id,t.date,t.time].join('|');if(t.status==='done'||t.date!==today()||t.time?.slice(0,5)!==time||delivered.has(key))continue;
+ delivered.add(key);try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(t.title,{body:t.description||'',tag:key})}catch{delivered.delete(key)}}
+},15000);
 render();connect().then(render).catch(e=>toast(e.message));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>toast('ثبت سرویس یادآوری انجام نشد.'));
