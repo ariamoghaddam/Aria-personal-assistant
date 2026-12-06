@@ -25,8 +25,8 @@
   }
   window.ARIA_SERVER_TRANSCRIBE=async function(blob){
     const t=token();
-    const r=await fetch('/api/aria-ai?mode=transcribe&t='+encodeURIComponent(t)+'&v=31',{
-      method:'POST',headers:{'Content-Type':blob.type||'audio/mp4'},body:blob
+    const r=await fetch('/api/aria-ai?mode=transcribe&v=31',{
+      method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':blob.type||'audio/mp4'},body:blob
     });
     const out=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(out?.detail||out?.error||('خطای تبدیل صدا ('+r.status+')'));

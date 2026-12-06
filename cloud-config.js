@@ -7,6 +7,7 @@ window.ARIA_CLOUD = {
 };
 
 (async()=>{
+  if(document.querySelector("#screen"))return;
   const marker='ARIA_IPAD_MODULE_BOOT_V38';
   try{if(!localStorage.getItem(marker)){localStorage.setItem(marker,'1');if(window.caches){const keys=await caches.keys();await Promise.all(keys.map(k=>caches.delete(k).catch(()=>false)));}}}catch(e){console.warn('ARIA refresh',e)}
   const load=(src,key)=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.defer=true;if(key)s.dataset[key]='1';s.onload=resolve;s.onerror=reject;document.head.appendChild(s);});

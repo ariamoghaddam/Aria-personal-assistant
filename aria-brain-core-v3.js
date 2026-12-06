@@ -26,7 +26,7 @@
 
   async function askAI(query){
     const token=getToken();
-    const r=await fetch(`/api/aria-ai?mode=assistant&t=${encodeURIComponent(token)}&v=4`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,context:snapshot(),history})});
+    const r=await fetch(`/api/aria-ai?mode=assistant&v=4`,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,context:snapshot(),history})});
     const out=await r.json().catch(()=>({}));if(!r.ok)throw new Error(out?.detail||out?.error||`خطای سرور ${r.status}`);
     const parsed=parseAIText(out.text,out.actions);pendingActions=parsed.actions;
     history.push({role:'user',text:query},{role:'assistant',text:parsed.text});history=history.slice(-16);

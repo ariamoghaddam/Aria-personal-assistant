@@ -18,7 +18,8 @@
   function post(mode,body){
     return new Promise((resolve,reject)=>{
       const x=new XMLHttpRequest();
-      x.open('POST',`/api/aria-ai?mode=${encodeURIComponent(mode)}&t=${encodeURIComponent(token())}&guard=26`,true);
+      x.open('POST',`/api/aria-ai?mode=${encodeURIComponent(mode)}&guard=26`,true);
+      x.setRequestHeader('Authorization','Bearer '+token());
       x.timeout=90000;
       x.onload=()=>{let o={};try{o=JSON.parse(x.responseText||'{}')}catch(_){o={detail:x.responseText}};if(x.status>=200&&x.status<300)resolve(o);else reject(new Error(o.detail||o.error||`خطای سرور ${x.status}`))};
       x.onerror=()=>reject(new Error('ارتباط با سرور برقرار نشد.'));
